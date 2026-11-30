@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<!--
+Author: qp91mn64
+-->
+<head>
+    <meta charset="UTF-8">
+    <title>XOR Letter references</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/2.3.0/p5.min.js"></script>
+</head>
+<body>
+    <script>
+let bitmask = 0;
+let rows = 7;
+let cols = 49;
+let cellWidth = 16;
+let cellHeight = 16;
+let dataMax, dataMin;
+let backgroundColor = 255;
+let grid = [];
+let colIndex = [0, 6, 12, 18, 24, 30, 36, 42];
+let letterChars = ["X", "O", "R", "A", "G", "E", "N", "T"];
+let letters = [];
+let letterGrid = {
+	"A": [[0, 1, 1, 0, 0], [1, 0, 0, 1, 0], [1, 1, 1, 1, 0], [1, 0, 0, 1, 0], [1, 0, 0, 1, 0]],
+	"E": [[1, 1, 1, 1, 0], [1, 0, 0, 0, 0], [1, 1, 1, 1, 0], [1, 0, 0, 0, 0], [1, 1, 1, 1, 0]],
+	"G": [[1, 1, 1, 1, 0], [1, 0, 0, 0, 0], [1, 0, 1, 1, 0], [1, 0, 0, 1, 0], [1, 1, 1, 1, 0]],
+	"N": [[1, 0, 0, 0, 1], [1, 1, 0, 0, 1], [1, 0, 1, 0, 1], [1, 0, 0, 1, 1], [1, 0, 0, 0, 1]],
+	"O": [[0, 1, 1, 1, 0], [1, 0, 0, 0, 1], [1, 0, 0, 0, 1], [1, 0, 0, 0, 1], [0, 1, 1, 1, 0]],
+	"R": [[1, 1, 1, 1, 0], [1, 0, 0, 1, 0], [1, 1, 1, 1, 0], [1, 0, 1, 0, 0], [1, 0, 0, 1, 0]],
+	"T": [[1, 1, 1, 1, 1], [0, 0, 1, 0, 0], [0, 0, 1, 0, 0], [0, 0, 1, 0, 0], [0, 0, 1, 0, 0]],
+	"X": [[1, 0, 0, 0, 1], [0, 1, 0, 1, 0], [0, 0, 1, 0, 0], [0, 1, 0, 1, 0], [1, 0, 0, 0, 1]],
+}
+function setup() {
+	pixelDensity(1);
+	let cvs = createCanvas(cellWidth * cols, cellHeight * rows);
+	cvs.style("image-rendering", "pixelated");
+	background(backgroundColor);
+	noStroke();
+	let a = 1;
+	while (a < cellWidth || a < cellHeight) {
+		a <<= 1;
+	}
+	dataMax = a - 1;
+	dataMin = ~dataMax;
+	for (let c = 0; c < letterChars.length; c++) {
+		let x = c % 8;
+		let y = c >> 3;
+		let letter = new Letter(cellWidth * colIndex[x], cellHeight * (y * 6 + 1), cellWidth, cellHeight, letterGrid[letterChars[c]], random([5,6,7,8,9,10,11,12,13,14,15]));
+		letters.push(letter);
+	}
+}
+function draw() {
+	for (let c = 0; c < letters.length; c++) {
+		let letter = letters[c];
+		if (!letter.imageUpdated) {
+			letter.updateImage();
+			letter.display();
+		}
+	}
+}
+function mousePressed() {
+	for (let c = 0; c < letters.length; c++) {
+		let letter = letters[c];
+		if (mouseButton.left || mouseButton == LEFT) {
+			letter.mousePressed(mouseX, mouseY, 1);
+		}
+		if (mouseButton.right || mouseButton == RIGHT) {
+			letter.mousePressed(mouseX, mouseY, -1);
+		}
+	}
+}
+function keyPressed() {
+	if (key == "s" || key == "S") {
+		let imageName = "20261020b";
+		imageName += " s" + year() + nf(month(), 2) + nf(day(), 2) + nf(hour(), 2) + nf(minute(), 2) + nf(second(), 2);
+		saveCanvas(imageName + ".png");
+	}
+	if (key == " ") {
+		if (backgroundColor == 255) {
+			backgroundColor = 0;
+		} else {
+			backgroundColor = 255;
+		}
+		background(backgroundColor);
+		for (let c = 0; c < letters.length; c++) {
+			letters[c].display();
+		}
+	}
+}
+class Letter{
+	constructor(x0, y0, cellWidth, cellHeight, cells, patternType) {
+		this.x0 = x0;
+		this.y0 = y0;
+		this.cells = cells;
+		this.rows = this.cells.length;
+		this.cols = this.cells[0].length;
+		this.cellWidth = cellWidth;
+		this.cellHeight = cellHeight;
+		let a = 1;
+		while (a < this.cellWidth || a < this.cellHeight) {
+			a <<= 1;
+		}
+		this.patternTypeMax = a - 1;
+		this.patternTypeMin = ~this.patternTypeMax;
+		this.patternType = constrain(patternType, this.patternTypeMin, this.patternTypeMax);
+		this.img = createImage(this.cols * this.cellWidth, this.rows * this.cellHeight);
+		this.imageUpdated = false;
+	}
+	updateImage() {
+		this.img.loadPixels();
+		for (let r = 0; r < this.cells.length; r++) {
+			let row1 = this.cells[r];
+			for (let c = 0; c < row1.length; c++) {
+				// 0视为背景，不画
+				if (row1[c] > 0) {
+					let bitmask = this.patternType;
+					let colorZero = 0; // black
+					let colorOne = 0xffffff; // white
+					if (bitmask < 0) {
+						colorZero = 0xffffff; // white
+						colorOne = 0; // black
+						bitmask = ~bitmask;
+					}
+					let color1, result;
+					for (let dx = 0; dx < this.cellWidth; dx++) {
+						for (let dy = 0; dy < this.cellHeight; dy++) {
+							result = (dx ^ dy) & bitmask; // bitwise XOR, then bitmasked
+							if (result != 0) {
+								color1 = colorOne;
+							} else {
+								color1 = colorZero;
+							}
+							let whichPixel = ((r * this.cellHeight + dy) * this.img.width + c * this.cellWidth + dx) * 4;
+							this.img.pixels[whichPixel] = (color1 >> 16) & 255; // red
+							this.img.pixels[whichPixel + 1] = (color1 >> 8) & 255; // green
+							this.img.pixels[whichPixel + 2] = color1 & 255; // blue
+							this.img.pixels[whichPixel + 3] = 255; // alpha
+						}
+					}
+				}
+			}
+		}
+		this.img.updatePixels();
+		this.imageUpdated = true;
+	}
+	display() {
+		image(this.img, this.x0, this.y0, this.img.width, this.img.height);
+	}
+	mousePressed(mouseX1, mouseY1, d) {
+		if (mouseX1 < this.x0 || mouseX1 >= this.x0 + this.cols * this.cellWidth || mouseY1 < this.y0 || mouseY1 >= this.y0 + this.rows * this.cellHeight) {
+			return;
+		}
+		let clickedRow = Math.floor((mouseY1 - this.y0) / this.cellHeight);
+		let clickedCol = Math.floor((mouseX1 - this.x0) / this.cellWidth);
+		if (this.cells[clickedRow][clickedCol] == 0) {
+			return;
+		}
+		if (d > 0 && this.patternType < this.patternTypeMax) {
+			this.patternType++;
+			this.imageUpdated = false;
+		} else if (d < 0 && this.patternType > this.patternTypeMin) {
+			this.patternType--;
+			this.imageUpdated = false;
+		}
+	}
+}
+    </script>
+</body>

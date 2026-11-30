@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<!--
+Author: qp91mn64
+-->
+<head>
+    <meta charset="UTF-8">
+    <title>20261020i</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/2.3.0/p5.min.js"></script>
+</head>
+<body>
+    <script>
+let bitmask = 0;
+let rows = 7;
+let cols = 40;
+let cellWidth = 16;
+let cellHeight = 16;
+let dataMax, dataMin;
+let backgroundColor = 255;
+let myFrame;
+let grid = [0, -2, 2, -4, 4, -6, 6, -8,
+			-9, 9, -11, 11, -13, 13, -15, 15,
+			16, -18, 18, -20, 20, -22, 22, -24,
+			-25, 25, -27, 27, -29, 29, -31, 31,
+			32, -34, 34, -36, 36, -38, 38, -40,
+			-41, 41, -43, 43, -45, 45, -47, 47,
+			48, -50, 50, -52, 52, -54, 54, -56,
+			-57, 57, -59, 59, -61, 61, -63, 63,
+            ];  // 取自https://github.com/qp91mn64/sketches_checkerboard/blob/main/interactive_drawing/c_XOR_3_I_C/examples/example1.txt
+function setup() {
+	pixelDensity(1);
+	let cvs = createCanvas(672, 672);
+	cvs.style("image-rendering", "pixelated");
+	background(backgroundColor);
+	noStroke();
+	let a = 1;
+	while (a < cellWidth || a < cellHeight) {
+		a <<= 1;
+	}
+	dataMax = a - 1;
+	dataMin = ~dataMax;
+	myFrame = new MyFrame(32, 32, 608, 608, 16, 16, 7);
+	myFrame.updateImage();
+	myFrame.display();
+	drawGrid(80, 80);
+}
+function draw() {
+	if (!myFrame.imageUpdated) {
+		myFrame.updateImage();
+		myFrame.display();
+	}
+}
+function keyPressed() {
+	if (key == " ") {
+		if (backgroundColor == 255) {
+			backgroundColor = 0;
+		} else {
+			backgroundColor = 255;
+		}
+		background(backgroundColor);
+		myFrame.display();
+		drawGrid(80, 80);
+	}
+}
+function mousePressed() {
+	if (mouseButton.left || mouseButton == LEFT) {
+        myFrame.mousePressed(mouseX, mouseY, 1);
+	}
+	if (mouseButton.right || mouseButton == RIGHT) {
+        myFrame.mousePressed(mouseX, mouseY, -1);
+	}
+}
+function drawGrid(x0, y0) {
+	let rows = 8;
+	let cols = 8;
+	let cellWidth = 64;
+	let cellHeight = 64;
+	let img = createImage(cols * cellWidth, rows * cellHeight);
+	img.loadPixels();
+	for (let x = 0; x < cols; x++) {
+		for (let y = 0; y < rows; y++) {
+			let bitmask = grid[y * cols + x];
+			let colorZero = 0; // black
+			let colorOne = 0xffffff; // white
+			if (bitmask < 0) {
+				colorZero = 0xffffff; // white
+				colorOne = 0; // black
+				bitmask = -bitmask-1;
+			}
+			let color1, result;
+			for (let dx = 0; dx < cellWidth; dx++) {
+				for (let dy = 0; dy < cellHeight; dy++) {
+					result = (dx ^ dy) & bitmask; // bitwise XOR, then bitmasked
+					if (result != 0) {
+						color1 = colorOne;
+					} else {
+						color1 = colorZero;
+					}
+					let whichPixel = ((y * cellHeight + dy) * img.width + x * cellWidth + dx) * 4;
+					img.pixels[whichPixel] = (color1 >> 16) & 255; // red
+					img.pixels[whichPixel + 1] = (color1 >> 8) & 255; // green
+					img.pixels[whichPixel + 2] = color1 & 255; // blue
+					img.pixels[whichPixel + 3] = 255; // alpha
+				}
+			}
+		}
+	}
+	img.updatePixels();
+	image(img, x0, y0, img.width, img.height);
+}
+class MyFrame{
+	constructor(x0, y0, w0, h0, lineW, lineH, patternType) {
+		this.x0 = x0;
+		this.y0 = y0;
+		this.w0 = w0;
+		this.h0 = h0;
+		this.lineW = lineW;
+		this.lineH = lineH;
+		let a = 1;
+		while (a < this.w0 || a < this.h0) {
+			a <<= 1;
+		}
+		this.patternTypeMax = a - 1;
+		this.patternTypeMin = ~this.patternTypeMax;
+		this.patternType = constrain(patternType, this.patternTypeMin, this.patternTypeMax);
+		this.img = createImage(this.w0, this.h0);
+		this.imageUpdated = false;
+	}
+	updateImage() {
+		this.img.loadPixels();
+		let bitmask = this.patternType;
+		let colorZero = 0; // black
+		let colorOne = 0xffffff; // white
+		if (bitmask < 0) {
+			colorZero = 0xffffff; // white
+			colorOne = 0; // black
+			bitmask = ~bitmask;
+		}
+		let color1, result;
+		for (let dx = 0; dx < this.w0; dx++) {
+			for (let dy = 0; dy < this.h0; dy++) {
+				if (dx >= this.lineW && dx < this.w0 - this.lineW && dy >= this.lineH && dy < this.h0 - this.lineH) {
+					continue;
+				}
+				result = (dx ^ dy) & bitmask; // bitwise XOR, then bitmasked
+				if (result != 0) {
+					color1 = colorOne;
+				} else {
+					color1 = colorZero;
+				}
+				let whichPixel = (dy * this.img.width + dx) * 4;
+				this.img.pixels[whichPixel] = (color1 >> 16) & 255; // red
+				this.img.pixels[whichPixel + 1] = (color1 >> 8) & 255; // green
+				this.img.pixels[whichPixel + 2] = color1 & 255; // blue
+				this.img.pixels[whichPixel + 3] = 255; // alpha
+			}
+		}
+		this.img.updatePixels();
+		this.imageUpdated = true;
+	}
+	display() {
+		image(this.img, this.x0, this.y0, this.img.width, this.img.height);
+	}
+	mousePressed(mouseX1, mouseY1, d) {
+		if (mouseX1 < this.x0 || mouseX1 >= this.x0 + this.w0 || mouseY1 < this.y0 || mouseY1 >= this.y0 + this.h0) {
+			return;
+		}
+		if (mouseX1 >= this.x0 + this.lineW && mouseX1 < this.x0 + this.w0 - this.lineW && mouseY1 >= this.y0 + this.lineH && mouseY1 < this.y0 + this.h0 - this.lineH) {
+			return;
+		}
+		if (d > 0 && this.patternType < this.patternTypeMax) {
+			this.patternType++;
+			this.imageUpdated = false;
+		} else if (d < 0 && this.patternType > this.patternTypeMin) {
+			this.patternType--;
+			this.imageUpdated = false;
+		}
+	}
+}
+    </script>
+</body>
